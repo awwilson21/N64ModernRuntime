@@ -45,6 +45,14 @@ namespace ultramodern {
             MSAA8X,
             OptionCount
         };
+        // [wcw] Present-time filtering of the rendered image (RT64 Filtering).
+        enum class Filtering {
+            Nearest,
+            Linear,
+            AntiAliasedPixelScaling,
+            Bicubic,
+            OptionCount
+        };
         enum class RefreshRate {
             Original,
             Display,
@@ -72,6 +80,7 @@ namespace ultramodern {
             GraphicsApi api_option;
             AspectRatio ar_option;
             Antialiasing msaa_option;
+            Filtering filtering_option;
             RefreshRate rr_option;
             HighPrecisionFramebuffer hpfb_option;
             int rr_manual_value;
@@ -120,6 +129,13 @@ namespace ultramodern {
             {ultramodern::renderer::Antialiasing::MSAA2X, "MSAA2X"},
             {ultramodern::renderer::Antialiasing::MSAA4X, "MSAA4X"},
             {ultramodern::renderer::Antialiasing::MSAA8X, "MSAA8X"},
+        });
+
+        NLOHMANN_JSON_SERIALIZE_ENUM(ultramodern::renderer::Filtering, {
+            {ultramodern::renderer::Filtering::Nearest, "Nearest"},
+            {ultramodern::renderer::Filtering::Linear, "Linear"},
+            {ultramodern::renderer::Filtering::AntiAliasedPixelScaling, "AntiAliasedPixelScaling"},
+            {ultramodern::renderer::Filtering::Bicubic, "Bicubic"},
         });
 
         NLOHMANN_JSON_SERIALIZE_ENUM(ultramodern::renderer::RefreshRate, {
