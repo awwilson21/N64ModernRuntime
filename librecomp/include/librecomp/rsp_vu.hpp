@@ -26,6 +26,11 @@
 using v128 = __m128i;
 #elif defined(__aarch64__) || defined(_M_ARM64)
 #define ARCHITECTURE_SUPPORTS_SSE4_1 1
+// Silence sse2neon.h's optimized-build #warning (its opt-out macro): we
+// accept upstream's optimization caveat rather than patch the vendored header.
+#ifndef SSE2NEON_SUPPRESS_WARNINGS
+#define SSE2NEON_SUPPRESS_WARNINGS 1
+#endif
 #include <sse2neon.h>
 using v128 = __m128i;
 #endif

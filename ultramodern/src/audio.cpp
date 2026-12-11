@@ -68,7 +68,7 @@ uint32_t ultramodern::get_remaining_audio_bytes() {
     // Get the number of remaining buffered audio bytes.
     uint32_t buffered_byte_count;
     if (audio_callbacks.get_frames_remaining != nullptr) {
-        buffered_byte_count = audio_callbacks.get_frames_remaining() * 2 * sizeof(int16_t);
+        buffered_byte_count = static_cast<uint32_t>(audio_callbacks.get_frames_remaining() * 2 * sizeof(int16_t));
     }
     else {
         buffered_byte_count = 100;

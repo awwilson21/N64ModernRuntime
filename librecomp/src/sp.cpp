@@ -42,7 +42,7 @@ extern "C" void osSpTaskStartGo_recomp(uint8_t* rdram, recomp_context* ctx) {
         dump_file.write(ram_unswapped.get(), ram_size);
         dump_frame = false;
     }
-    ultramodern::submit_rsp_task(rdram, ctx->r4);
+    ultramodern::submit_rsp_task(rdram, static_cast<int32_t>(ctx->r4));
 }
 
 extern "C" void osSpTaskYield_recomp(uint8_t* rdram, recomp_context* ctx) {

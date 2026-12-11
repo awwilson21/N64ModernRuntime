@@ -223,8 +223,17 @@ void protect(void* target_func, uint64_t old_flags) {
 }
 #else
 #  include <unistd.h>
+#  include <cerrno>
+#  include <cstdio>
 #  include <dlfcn.h>
 #  include <sys/mman.h>
+#  if defined(__APPLE__)
+#    include <mach/mach.h>
+#    include <mach/mach_vm.h>
+#    if defined(__arm64__)
+#      include <libkern/OSCacheControl.h>
+#    endif
+#  endif
 
 class recomp::mods::DynamicLibrary {
 public:
@@ -283,25 +292,94 @@ private:
     uint32_t api_version;
 };
 
-void unprotect(void* target_func, uint64_t* old_flags) {
-    // Align the address to a page boundary.
-    uintptr_t page_start = (uintptr_t)target_func;
-    int page_size = getpagesize();
-    page_start = (page_start / page_size) * page_size;
+// The range a patch can touch: at most the 16 bytes patch_func writes (an 8-byte
+// jump sequence plus the 8-byte target pointer on arm64; 12 bytes on x86_64), which
+// unpatch_func restores. Cover every page that range touches, not just the first.
+static void patch_page_range(void* target_func, uintptr_t& page_start, size_t& length) {
+    uintptr_t page_size = (uintptr_t)getpagesize();
+    uintptr_t addr = (uintptr_t)target_func;
+    page_start = (addr / page_size) * page_size;
+    uintptr_t page_end = ((addr + 16 + page_size - 1) / page_size) * page_size;
+    length = (size_t)(page_end - page_start);
+}
 
-    int result = mprotect((void*)page_start, page_size, PROT_READ | PROT_WRITE);
+void unprotect(void* target_func, uint64_t* old_flags) {
+    uintptr_t page_start;
+    size_t length;
+    patch_page_range(target_func, page_start, length);
+
+    int result = mprotect((void*)page_start, length, PROT_READ | PROT_WRITE);
+#if defined(__APPLE__)
+    if (result == 0) {
+        // mprotect succeeded; protect() restores with mprotect too.
+        *old_flags = 0;
+        return;
+    }
+    // macOS refuses mprotect(PROT_WRITE) on the main executable's __TEXT pages
+    // (EACCES: signed code pages can't be made writable that way, and Apple
+    // Silicon enforces W^X), which used to turn the patch memcpy into a
+    // SIGSEGV. A copy-on-write mach_vm_protect instead gives this process a
+    // private writable copy of the page; protect() switches it back to
+    // read+execute. (*old_flags records which path was taken.)
+    kern_return_t mach_result = mach_vm_protect(mach_task_self(),
+        (mach_vm_address_t)page_start, (mach_vm_size_t)length, FALSE,
+        VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
+    if (mach_result == KERN_SUCCESS) {
+        *old_flags = 1;
+        return;
+    }
+    fprintf(stderr, "[mods] could not make %p writable for patching: mprotect returned %d (errno %d), mach_vm_protect returned %d\n",
+        target_func, result, errno, (int)mach_result);
+#else
+    if (result != 0) {
+        fprintf(stderr, "[mods] could not make %p writable for patching: mprotect returned %d (errno %d)\n",
+            target_func, result, errno);
+    }
+#endif
     *old_flags = 0;
-    (void)result;
 }
 
 void protect(void* target_func, uint64_t old_flags) {
-    // Align the address to a page boundary.
-    uintptr_t page_start = (uintptr_t)target_func;
-    int page_size = getpagesize();
-    page_start = (page_start / page_size) * page_size;
+    uintptr_t page_start;
+    size_t length;
+    patch_page_range(target_func, page_start, length);
 
-    int result = mprotect((void*)page_start, page_size, PROT_READ | PROT_EXEC);
-    (void)result;
+#if defined(__APPLE__)
+    if (old_flags == 1) {
+        // Undo the copy-on-write unprotect: cap the maximum protection at
+        // read+execute (passing VM_PROT_COPY here fails with
+        // KERN_PROTECTION_FAILURE), then set the current protection to
+        // read+execute too — set_max=TRUE alone only intersects the current
+        // protection with the new maximum, leaving the page read-only with no
+        // execute permission, so the next call into any function on the page
+        // faults on instruction fetch. Finally flush the instruction cache so
+        // other cores execute the patched bytes, not the stale ones.
+        kern_return_t result = mach_vm_protect(mach_task_self(),
+            (mach_vm_address_t)page_start, (mach_vm_size_t)length, TRUE,
+            VM_PROT_READ | VM_PROT_EXECUTE);
+        if (result == KERN_SUCCESS) {
+            result = mach_vm_protect(mach_task_self(),
+                (mach_vm_address_t)page_start, (mach_vm_size_t)length, FALSE,
+                VM_PROT_READ | VM_PROT_EXECUTE);
+        }
+        if (result != KERN_SUCCESS) {
+            fprintf(stderr, "[mods] could not re-protect %p after patching: mach_vm_protect returned %d\n",
+                target_func, (int)result);
+        }
+#if defined(__arm64__)
+        sys_icache_invalidate((void*)page_start, length);
+#endif
+        return;
+    }
+#endif
+    int result = mprotect((void*)page_start, length, PROT_READ | PROT_EXEC);
+    if (result != 0) {
+        fprintf(stderr, "[mods] could not re-protect %p after patching: mprotect returned %d (errno %d)\n",
+            target_func, result, errno);
+    }
+#if defined(__APPLE__) && defined(__arm64__)
+    sys_icache_invalidate((void*)page_start, length);
+#endif
 }
 #endif
 
@@ -2258,7 +2336,12 @@ std::unique_ptr<recomp::mods::LiveRecompilerCodeHandle> apply_regenlist(Regenera
 
     // [wcw fullconv] The port's entry prologues go with the static functions they belong to (aki-roadmap#76).
     if (!entry_prologue_of.empty()) {
-        std::vector<const void*> replaced(regenlist.func_ptrs.begin(), regenlist.func_ptrs.end());
+        // Function pointers don't implicitly convert to const void* outside MSVC, so cast each one (as below).
+        std::vector<const void*> replaced;
+        replaced.reserve(regenlist.func_ptrs.size());
+        for (recomp_func_t* func_ptr : regenlist.func_ptrs) {
+            replaced.push_back(reinterpret_cast<const void*>(func_ptr));
+        }
         const size_t kept = entry_prologues::add_to_entry_hooks(replaced, entry_prologue_of, regenlist.entry_func_hooks);
         if (kept != 0) {
             fprintf(stderr, "[live recompiler] %zu regenerated function(s) keep the port's entry prologue\n", kept);

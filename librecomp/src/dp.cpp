@@ -38,7 +38,7 @@ extern "C" void osDpGetStatus_recomp(uint8_t* rdram, recomp_context* ctx) {
 }
 
 extern "C" void osDpSetStatus_recomp(uint8_t* rdram, recomp_context* ctx) {
-    update_bit(rdp_state, ctx->r4, RDPStatusBit::XbusDmem);
-    update_bit(rdp_state, ctx->r4, RDPStatusBit::Freeze);
-    update_bit(rdp_state, ctx->r4, RDPStatusBit::Flush);
+    update_bit(rdp_state, static_cast<uint32_t>(ctx->r4), RDPStatusBit::XbusDmem);
+    update_bit(rdp_state, static_cast<uint32_t>(ctx->r4), RDPStatusBit::Freeze);
+    update_bit(rdp_state, static_cast<uint32_t>(ctx->r4), RDPStatusBit::Flush);
 }

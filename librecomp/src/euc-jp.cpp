@@ -23,9 +23,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
-#include <locale>
-#include <codecvt>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include "euc-jp.hpp"
@@ -2579,8 +2577,27 @@ namespace Encoding {
         }
         utf32_str.resize(len);
 
-        std::wstring_convert<std::codecvt_utf8<char32_t>, char32_t> conv;
-        std::string utf8_str = conv.to_bytes(utf32_str);
+        std::string utf8_str;
+        for (const char32_t cp : utf32_str) {
+            if (cp < 0x80) {
+                utf8_str.push_back(static_cast<char>(cp));
+            } else if (cp < 0x800) {
+                utf8_str.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+                utf8_str.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+            } else if (cp < 0x10000) {
+                if (cp >= 0xD800 && cp <= 0xDFFF) throw std::range_error("invalid unicode code point in EUC-JP decoding");
+                utf8_str.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+                utf8_str.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+                utf8_str.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+            } else if (cp <= 0x10FFFF) {
+                utf8_str.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+                utf8_str.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+                utf8_str.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+                utf8_str.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+            } else {
+                throw std::range_error("invalid unicode code point in EUC-JP decoding");
+            }
+        }
 
         return utf8_str;
     }

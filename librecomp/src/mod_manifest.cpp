@@ -454,7 +454,7 @@ recomp::mods::ModOpenError parse_manifest_config_schema_option(const nlohmann::j
             if (precision != config_schema_json.end()) {
                 int64_t precision_int64;
                 if (get_to<int64_t>(*precision, precision_int64)) {
-                    option_number.precision = precision_int64;
+                    option_number.precision = static_cast<int>(precision_int64);
                 }
                 else {
                     error_param = config_schema_precision_key;

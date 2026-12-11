@@ -118,7 +118,12 @@ namespace recomp {
                 return std::nullopt;
             }
 
-            const auto sys = std::chrono::clock_cast<std::chrono::system_clock>(ftime);
+            // std::chrono::clock_cast is not implemented in libc++, so use file_clock::to_sys (available on MSVC,
+            // libstdc++ and libc++) for the file_time_type -> system_clock conversion. Cast to system_clock's
+            // duration explicitly: libc++'s file time is __int128 nanoseconds, which is not implicitly convertible
+            // to system_clock::duration for to_time_t.
+            const auto sys = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
+                std::chrono::file_clock::to_sys(ftime));
             return from_time_t(std::chrono::system_clock::to_time_t(sys));
         }
 

@@ -659,7 +659,7 @@ void run_thread_function(uint8_t* rdram, uint64_t addr, uint64_t sp, uint64_t ar
         game_entry.thread_create_callback(rdram, &ctx);
     }
 
-    recomp_func_t* func = get_function(addr);
+    recomp_func_t* func = get_function(static_cast<int32_t>(addr));
     func(rdram, &ctx);
 }
 

@@ -40,6 +40,10 @@ namespace {
         ss << file.rdbuf();
         return ss.str();
     }
+
+    std::filesystem::path u8path(const std::string &s) {
+        return std::filesystem::path(std::u8string(s.begin(), s.end()));
+    }
 }
 
 namespace {
@@ -255,7 +259,7 @@ namespace recomp::mods {
         }
         if (!c.textures_dir.empty()) {
             // An inline pack opens as a manifest-less mod folder (rt64.json at its root) from a scan of its parent.
-            const std::filesystem::path pack = folder / std::filesystem::u8path(c.textures_dir);
+            const std::filesystem::path pack = folder / u8path(c.textures_dir);
             std::error_code ec;
             if (!std::filesystem::is_directory(pack, ec)) {
                 fprintf(stderr, "[conversion] texture folder %s is missing; running without it\n", c.textures_dir.c_str());
@@ -277,7 +281,7 @@ namespace recomp::mods {
 
         if (c.has_models) {
             std::error_code ec;
-            if (!std::filesystem::is_directory(folder / std::filesystem::u8path(c.models_dir), ec)) {
+            if (!std::filesystem::is_directory(folder / u8path(c.models_dir), ec)) {
                 fprintf(stderr, "[conversion] models folder %s is missing; running without models\n", c.models_dir.c_str());
             }
             for (const conversion::Conversion::ModelSlot &s : c.models_slots) {
@@ -292,7 +296,7 @@ namespace recomp::mods {
         static bool seeded_once = false;
         if (!c.seed_saves.empty() && !seeded_once) {
             seeded_once = true;
-            const conversion::SeedReport seeded = conversion::seed_saves(c, folder, config_path / u8"saves" / std::filesystem::u8path(c.id));
+            const conversion::SeedReport seeded = conversion::seed_saves(c, folder, config_path / u8"saves" / u8path(c.id));
             for (const std::string &line : seeded.lines) {
                 fprintf(stderr, "[conversion] %s\n", line.c_str());
             }
@@ -344,7 +348,7 @@ namespace recomp::mods {
         if (!active || !active->has_models || !active->models_refusal.empty()) {
             return {};
         }
-        return active_folder / std::filesystem::u8path(active->models_dir);
+        return active_folder / u8path(active->models_dir);
     }
 
     bool active_conversion_models_txt(std::string &out) {

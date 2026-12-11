@@ -19,7 +19,7 @@
 bool wcw_ai_accurate_freq = false;
 
 extern "C" void osAiSetFrequency_recomp(uint8_t* rdram, recomp_context* ctx) {
-    uint32_t freq = ctx->r4;
+    uint32_t freq = static_cast<uint32_t>(ctx->r4);
     if (wcw_ai_accurate_freq) {
         uint32_t dacRate = (uint32_t)(((float)VI_NTSC_CLOCK / freq) + 0.5f);
         freq = VI_NTSC_CLOCK / dacRate;
@@ -32,7 +32,7 @@ extern "C" void osAiSetFrequency_recomp(uint8_t* rdram, recomp_context* ctx) {
 extern "C" void osAiSetNextBuffer_recomp(uint8_t* rdram, recomp_context* ctx) {
     // [wcw] totals every 64 calls to see whether the audio driver still feeds buffers late in a run
     { static int n = 0; static const bool wcwTrace = getenv("WCW_TRACE") != nullptr; if (wcwTrace && (n++ % 64) == 0) fprintf(stderr, "[wcw][ai] osAiSetNextBuffer #%d len=0x%X\n", n - 1, (unsigned)ctx->r5); }
-    ultramodern::queue_audio_buffer(rdram, ctx->r4, ctx->r5);
+    ultramodern::queue_audio_buffer(rdram, static_cast<uint32_t>(ctx->r4), static_cast<int32_t>(ctx->r5));
     ctx->r2 = 0;
 }
 

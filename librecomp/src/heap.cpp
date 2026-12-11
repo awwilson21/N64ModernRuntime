@@ -11,7 +11,7 @@ static inline O1HeapInstance* get_heap(uint8_t* rdram) {
 }
 
 extern "C" void recomp_alloc(uint8_t* rdram, recomp_context* ctx) {
-    uint32_t offset = reinterpret_cast<uint8_t*>(recomp::alloc(rdram, ctx->r4)) - rdram;
+    uint32_t offset = static_cast<uint32_t>(reinterpret_cast<uint8_t*>(recomp::alloc(rdram, ctx->r4)) - rdram);
     ctx->r2 = offset + 0xFFFFFFFF80000000ULL;
 }
 
@@ -39,11 +39,11 @@ void recomp::init_heap(uint8_t* rdram, uint32_t address) {
 
     printf("Initializing recomp heap at offset 0x%08X with size 0x%08X\n", heap_offset, static_cast<uint32_t>(heap_size));
 
-    o1heapInit(&rdram[heap_offset], heap_size);
+    o1heapInit(&rdram[heap_offset], static_cast<uint32_t>(heap_size));
 }
 
 void* recomp::alloc(uint8_t* rdram, size_t size) {
-    return o1heapAllocate(get_heap(rdram), size);
+    return o1heapAllocate(get_heap(rdram), static_cast<uint32_t>(size));
 }
 
 void recomp::free(uint8_t* rdram, void* mem) {

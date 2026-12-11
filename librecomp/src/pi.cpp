@@ -84,7 +84,7 @@ void recomp::do_rom_read(uint8_t* rdram, gpr ram_address, uint32_t physical_addr
         // corruption made the data-section stream (tables at vram 0x8014C640+) a suspect,
         // and the old 0x13D1D0 (text-end) cutoff made those chunks invisible in the log.
         static const bool wcwTrace = getenv("WCW_TRACE") != nullptr;
-        if (wcwTrace && ((off >= 0xD2720 && off < 0x144AA0) || (uint32_t)ram_address == 0xFFFFFFFF800E1B90ull || (uint32_t)ram_address == 0x800E1B90u)) {
+        if (wcwTrace && ((off >= 0xD2720 && off < 0x144AA0) || ram_address == 0xFFFFFFFF800E1B90ull || (uint32_t)ram_address == 0x800E1B90u)) {
             fprintf(stderr, "[wcw2k][ovl?] rom_read rom=0x%zX -> ram=0x%08X len=0x%zX\n",
                 off, (uint32_t)ram_address, num_bytes);
         }
@@ -235,7 +235,7 @@ void save_read_ptr(void* out, uint32_t offset, uint32_t count) {
 }
 
 void save_clear(uint32_t start, uint32_t size, char value) {
-    assert(start + size < save_context.save_buffer.size());
+    assert(start + size <= save_context.save_buffer.size());
 
     {
         std::lock_guard lock { save_context.save_buffer_mutex };
@@ -373,7 +373,7 @@ void do_dma(RDRAM_ARG PTR(OSMesgQueue) mq, gpr rdram_address, uint32_t physical_
                 ULTRAMODERN_QUICK_EXIT();
             }
             // read sram
-            save_read(rdram, rdram_address, physical_addr - recomp::sram_base, size);
+            save_read(rdram, static_cast<int32_t>(rdram_address), physical_addr - recomp::sram_base, size);
 
             // Send a message to the mq to indicate that the transfer completed
             ultramodern::enqueue_external_message(mq, 0, false, true);
@@ -390,7 +390,7 @@ void do_dma(RDRAM_ARG PTR(OSMesgQueue) mq, gpr rdram_address, uint32_t physical_
                 ULTRAMODERN_QUICK_EXIT();
             }
             // write sram
-            save_write(rdram, rdram_address, physical_addr - recomp::sram_base, size);
+            save_write(rdram, static_cast<int32_t>(rdram_address), physical_addr - recomp::sram_base, size);
 
             // Send a message to the mq to indicate that the transfer completed
             ultramodern::enqueue_external_message(mq, 0, false, true);
@@ -401,10 +401,10 @@ void do_dma(RDRAM_ARG PTR(OSMesgQueue) mq, gpr rdram_address, uint32_t physical_
 }
 
 extern "C" void osPiStartDma_recomp(RDRAM_ARG recomp_context* ctx) {
-    uint32_t mb = ctx->r4;
-    uint32_t pri = ctx->r5;
-    uint32_t direction = ctx->r6;
-    uint32_t devAddr = ctx->r7 | recomp::rom_base;
+    uint32_t mb = static_cast<uint32_t>(ctx->r4);
+    uint32_t pri = static_cast<uint32_t>(ctx->r5);
+    uint32_t direction = static_cast<uint32_t>(ctx->r6);
+    uint32_t devAddr = static_cast<uint32_t>(ctx->r7) | recomp::rom_base;
     gpr dramAddr = MEM_W(0x10, ctx->r29);
     uint32_t size = MEM_W(0x14, ctx->r29);
     PTR(OSMesgQueue) mq = MEM_W(0x18, ctx->r29);
@@ -420,7 +420,7 @@ extern "C" void osPiStartDma_recomp(RDRAM_ARG recomp_context* ctx) {
 extern "C" void osEPiStartDma_recomp(RDRAM_ARG recomp_context* ctx) {
     OSPiHandle* handle = TO_PTR(OSPiHandle, ctx->r4);
     OSIoMesg* mb = TO_PTR(OSIoMesg, ctx->r5);
-    uint32_t direction = ctx->r6;
+    uint32_t direction = static_cast<uint32_t>(ctx->r6);
     uint32_t devAddr = handle->baseAddress | mb->devAddr;
     gpr dramAddr = mb->dramAddr;
     uint32_t size = mb->size;
@@ -436,7 +436,7 @@ extern "C" void osEPiStartDma_recomp(RDRAM_ARG recomp_context* ctx) {
 
 extern "C" void osEPiReadIo_recomp(RDRAM_ARG recomp_context * ctx) {
     OSPiHandle* handle = TO_PTR(OSPiHandle, ctx->r4);
-    uint32_t devAddr = handle->baseAddress | ctx->r5;
+    uint32_t devAddr = handle->baseAddress | static_cast<uint32_t>(ctx->r5);
     gpr dramAddr = ctx->r6;
     uint32_t physical_addr = k1_to_phys(devAddr);
 

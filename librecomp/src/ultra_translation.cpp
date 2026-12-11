@@ -74,7 +74,7 @@ extern "C" void osGetCount_recomp(uint8_t * rdram, recomp_context * ctx) {
 }
 
 extern "C" void osSetCount_recomp(uint8_t * rdram, recomp_context * ctx) {
-    osSetCount(ctx->r4);
+    osSetCount(static_cast<uint32_t>(ctx->r4));
 }
 
 extern "C" void osGetTime_recomp(uint8_t * rdram, recomp_context * ctx) {

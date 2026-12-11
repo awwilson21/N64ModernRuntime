@@ -551,7 +551,7 @@ TEST_CASE("conversion: the RT rig path is set only when the conversion has one a
     Conversion c;
     std::string error;
     CHECK(parse(Full, "nomercy_unlocked", c, error));
-    const std::filesystem::path folder = std::filesystem::u8path("conv/nomercy_unlocked");
+    const std::filesystem::path folder = std::filesystem::path("conv/nomercy_unlocked");
     CHECK(rt_lights_path(c, folder, nullptr) == folder / "rt_lights.json");
     CHECK(rt_lights_path(c, folder, "") == folder / "rt_lights.json");
     CHECK(rt_lights_path(c, folder, "C:/launcher/rt_lights.json").empty());   // the launcher's (or a test run's) wins

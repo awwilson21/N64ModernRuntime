@@ -484,6 +484,19 @@ void ultramodern::trigger_config_action() {
 std::atomic<ultramodern::renderer::SetupResult> renderer_setup_result = ultramodern::renderer::SetupResult::Success;
 std::atomic<ultramodern::renderer::GraphicsApi> renderer_chosen_api = ultramodern::renderer::GraphicsApi::Auto;
 
+#if defined(__APPLE__)
+// [wcw fix] Drain this thread's ObjC autorelease pool after every action batch:
+// display-list processing (and synchronous texture creation on cache misses)
+// autoreleases Metal objects that otherwise accumulate in the implicit pool
+// forever. Stored Metal objects are retained by the renderer, so draining is safe.
+extern "C" void *objc_autoreleasePoolPush(void);
+extern "C" void objc_autoreleasePoolPop(void *pool);
+struct GfxAutoreleasePoolScope {
+    void *pool = objc_autoreleasePoolPush();
+    ~GfxAutoreleasePoolScope() { objc_autoreleasePoolPop(pool); }
+};
+#endif
+
 void gfx_thread_func(uint8_t* rdram, moodycamel::LightweightSemaphore* thread_ready, ultramodern::renderer::WindowHandle window_handle) {
     bool enabled_instant_present = false;
     using namespace std::chrono_literals;
@@ -516,6 +529,9 @@ void gfx_thread_func(uint8_t* rdram, moodycamel::LightweightSemaphore* thread_re
         // Try to pull an action from the queue
         Action first_action;
         if (events_context.action_queue.wait_dequeue_timed(first_action, 1ms)) {
+#if defined(__APPLE__)
+            GfxAutoreleasePoolScope wcwPool;
+#endif
             // [wcw fix] Drain the whole queue and drop STALE ScreenUpdateActions (keep only the
             // newest). Each ScreenUpdateAction is a snapshot of the VI regs at one 60Hz tick; a
             // standing backlog in this queue (SpTask display-list processing shares the thread)

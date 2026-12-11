@@ -1352,7 +1352,7 @@ auto RSP::VRCP(r128& vd, u8 de, cr128& vt) -> void {
         u32 index = (u64(data) << shift & 0x7fc0'0000) >> 22;
         result = rspReciprocals[index];
         result = (0x10000 | result) << 14;
-        result = result >> 31 - shift ^ mask;
+        result = (result >> (31 - shift)) ^ mask;
     }
     DIVDP = 0;
     DIVOUT = result >> 16;
@@ -1402,9 +1402,9 @@ auto RSP::VRSQ(r128& vd, u8 de, cr128& vt) -> void {
     } else {
         u32 shift = __builtin_clz(data);
         u32 index = (u64(data) << shift & 0x7fc0'0000) >> 22;
-        result = rspInverseSquareRoots[index & 0x1fe | shift & 1];
+        result = rspInverseSquareRoots[(index & 0x1fe) | (shift & 1)];
         result = (0x10000 | result) << 14;
-        result = result >> (31 - shift >> 1) ^ mask;
+        result = (result >> ((31 - shift) >> 1)) ^ mask;
     }
     DIVDP = 0;
     DIVOUT = result >> 16;

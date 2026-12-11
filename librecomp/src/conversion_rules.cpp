@@ -23,6 +23,10 @@ namespace recomp::mods::conversion {
     }
 
     namespace {
+        std::filesystem::path u8path(const std::string &s) {
+            return std::filesystem::path(std::u8string(s.begin(), s.end()));
+        }
+
         bool pack_id_ok(const std::string &id) {
             if (id.empty() || (id.size() > 64) || (id[0] == '.')) {
                 return false;
@@ -473,13 +477,13 @@ namespace recomp::mods::conversion {
         if (c.rt_lights_file.empty() || ((env_value != nullptr) && (env_value[0] != 0))) {
             return {};
         }
-        return folder / std::filesystem::u8path(c.rt_lights_file);
+        return folder / u8path(c.rt_lights_file);
     }
 
     SeedReport seed_saves(const Conversion &c, const std::filesystem::path &folder, const std::filesystem::path &saves_folder) {
         SeedReport r;
         for (const std::string &file : c.seed_saves) {
-            const std::filesystem::path from = folder / std::filesystem::u8path(file);
+            const std::filesystem::path from = folder / u8path(file);
             const std::filesystem::path name = from.filename();
             std::error_code ec;
             if (name.empty()) {

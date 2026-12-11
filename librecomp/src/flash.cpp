@@ -37,7 +37,7 @@ extern "C" void osFlashReadStatus_recomp(uint8_t * rdram, recomp_context * ctx) 
         ULTRAMODERN_QUICK_EXIT();
     }
 
-    PTR(u8) flash_status = ctx->r4;
+    PTR(u8) flash_status = static_cast<PTR(u8)>(ctx->r4);
 
     MEM_B(0, flash_status) = 0;
 }
@@ -48,8 +48,8 @@ extern "C" void osFlashReadId_recomp(uint8_t * rdram, recomp_context * ctx) {
         ULTRAMODERN_QUICK_EXIT();
     }
 
-    PTR(u32) flash_type = ctx->r4;
-    PTR(u32) flash_maker = ctx->r5;
+    PTR(u32) flash_type = static_cast<PTR(u32)>(ctx->r4);
+    PTR(u32) flash_maker = static_cast<PTR(u32)>(ctx->r5);
 
     // Mimic a real flash chip's type and maker, as some games actually check if one is present.
     MEM_W(0, flash_type) = 0x11118001;
@@ -144,9 +144,9 @@ extern "C" void osFlashWriteBuffer_recomp(uint8_t * rdram, recomp_context * ctx)
     }
 
     OSIoMesg* mb = TO_PTR(OSIoMesg, ctx->r4);
-    int32_t pri = ctx->r5;
-    PTR(void) dramAddr = ctx->r6;
-    PTR(OSMesgQueue) mq = ctx->r7;
+    int32_t pri = static_cast<int32_t>(ctx->r5);
+    PTR(void) dramAddr = static_cast<PTR(void)>(ctx->r6);
+    PTR(OSMesgQueue) mq = static_cast<PTR(OSMesgQueue)>(ctx->r7);
     
     // Copy the input data into the write buffer
     for (size_t i = 0; i < page_size; i++) {
@@ -165,7 +165,7 @@ extern "C" void osFlashWriteArray_recomp(uint8_t * rdram, recomp_context * ctx) 
         ULTRAMODERN_QUICK_EXIT();
     }
 
-    uint32_t page_num = ctx->r4;
+    uint32_t page_num = static_cast<uint32_t>(ctx->r4);
 
     // Copy the write buffer into the save file
     save_write_ptr(write_buffer.data(), page_num * page_size, page_size);
@@ -180,9 +180,9 @@ extern "C" void osFlashReadArray_recomp(uint8_t * rdram, recomp_context * ctx) {
     }
 
     OSIoMesg* mb = TO_PTR(OSIoMesg, ctx->r4);
-    int32_t pri = ctx->r5;
-    uint32_t page_num = ctx->r6;
-    PTR(void) dramAddr = ctx->r7;
+    int32_t pri = static_cast<int32_t>(ctx->r5);
+    uint32_t page_num = static_cast<uint32_t>(ctx->r6);
+    PTR(void) dramAddr = static_cast<PTR(void)>(ctx->r7);
     uint32_t n_pages = MEM_W(0x10, ctx->r29);
     PTR(OSMesgQueue) mq = MEM_W(0x14, ctx->r29);
 
