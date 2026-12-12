@@ -45,6 +45,21 @@ void ultramodern::check_running_queue(RDRAM_ARG1) {
             // Swap to the higher priority thread.
             swap_to_thread(PASS_RDRAM next_thread);
         }
+        else {
+            // [wcw2k] No priority swap applies, but the queue head (or a thread behind
+            // it) may have been queued for a long time without ever being popped: the
+            // starvation valve in run_next_thread only runs when a thread blocks, so
+            // once every thread is parked (the idle thread included) nothing consults
+            // it and a queued thread can sit unpopped forever (observed live: demo
+            // match froze ~1 min in, screen held, music still playing, VI still
+            // ticking, every game thread parked in wait_for_resumed). Consult the
+            // valve here too; it only fires past its 50 ms queued threshold, which
+            // healthy scheduling never reaches.
+            PTR(OSThread) starved_ = ultramodern::wcw2k_pop_starved(PASS_RDRAM1);
+            if (starved_ != NULLPTR) {
+                swap_to_thread(PASS_RDRAM TO_PTR(OSThread, starved_));
+            }
+        }
     }
 }
 

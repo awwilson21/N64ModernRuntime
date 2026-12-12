@@ -67,14 +67,21 @@ PTR(OSThread) ultramodern::thread_queue_pop(RDRAM_ARG PTR(PTR(OSThread)) queue_)
 bool ultramodern::thread_queue_remove(RDRAM_ARG PTR(PTR(OSThread)) queue_, PTR(OSThread) t_) {
     debug_printf("[Thread Queue] Removing thread %d from queue 0x%08X\n", TO_PTR(OSThread, t_)->id, (uintptr_t)queue_);
 
-    PTR(PTR(OSThread)) cur = queue_;
-    while (cur != NULLPTR) {
-        PTR(OSThread)* cur_ptr = queue_to_ptr(PASS_RDRAM queue_);
+    // Walk the link fields themselves: the previous version re-fetched the queue
+    // head on every iteration, so it only ever matched the head — and looped
+    // forever on any non-head thread while the head had a successor.
+    PTR(OSThread)* cur_ptr = queue_to_ptr(PASS_RDRAM queue_);
+    while (*cur_ptr != NULLPTR) {
+        if ((uint32_t)*cur_ptr < 0x80000000u || (uint32_t)*cur_ptr >= 0x80800000u) {
+            // [wcw fix] Corrupt link: treat as end of list rather than following it.
+            return false;
+        }
         if (*cur_ptr == t_) {
             *cur_ptr = TO_PTR(OSThread, *cur_ptr)->next;
+            TO_PTR(OSThread, t_)->queue = NULLPTR;
             return true;
         }
-        cur = TO_PTR(OSThread, *cur_ptr)->next;
+        cur_ptr = &TO_PTR(OSThread, *cur_ptr)->next;
     }
 
     return false;

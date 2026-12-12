@@ -339,7 +339,7 @@ void ultramodern::wcw2k_note_thread_queued(PTR(OSThread) t_) {
 
 // Walk the running queue; unlink and return the first above-idle-priority entry that
 // has been queued longer than the starvation threshold (NULLPTR if none).
-static PTR(OSThread) wcw2k_pop_starved(RDRAM_ARG1) {
+PTR(OSThread) ultramodern::wcw2k_pop_starved(RDRAM_ARG1) {
     int64_t now = wcw2k_now_ms();
     PTR(OSThread) head = ultramodern::thread_queue_peek(PASS_RDRAM ultramodern::running_queue);
     if (head == NULLPTR) {
@@ -486,7 +486,7 @@ void run_next_thread(RDRAM_ARG1) {
         }
 
         // [wcw2k] anti-starvation valve (see wcw2k_pop_starved above).
-        PTR(OSThread) to_run_ = wcw2k_pop_starved(PASS_RDRAM1);
+        PTR(OSThread) to_run_ = ultramodern::wcw2k_pop_starved(PASS_RDRAM1);
         if (to_run_ == NULLPTR) {
             to_run_ = ultramodern::thread_queue_pop(PASS_RDRAM ultramodern::running_queue);
         }

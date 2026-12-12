@@ -66,6 +66,9 @@ void wcw2k_note_thread_queued(PTR(OSThread) t);
 // [wcw2k] true while t is inside its post-valve boost window (check_running_queue
 // skips priority preemption for it); see threads.cpp.
 bool wcw2k_thread_boosted(PTR(OSThread) t);
+// [wcw2k] anti-starvation valve: unlink and return the first running-queue thread
+// queued longer than the starvation threshold (NULLPTR if none); see threads.cpp.
+PTR(OSThread) wcw2k_pop_starved(RDRAM_ARG1);
 void check_running_queue(RDRAM_ARG1);
 void run_next_thread_and_wait(RDRAM_ARG1);
 void resume_thread_and_wait(RDRAM_ARG OSThread* t);
